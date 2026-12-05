@@ -50,6 +50,7 @@ interface SavedDesignRecord {
 export default function CustomerDashboardPage() {
   const router = useRouter();
   const [email, setEmail] = useState<string>('');
+  const [role, setRole] = useState<string>('customer');
   const [orders, setOrders] = useState<OrderRecord[]>([]);
   const [designs, setDesigns] = useState<SavedDesignRecord[]>([]);
   const [loading, setLoading] = useState(true);
@@ -67,6 +68,15 @@ export default function CustomerDashboardPage() {
       return;
     }
     setEmail(user.email ?? '');
+
+    const { data: profile } = await supabase
+      .from('profiles')
+      .select('role')
+      .eq('id', user.id)
+      .single();
+    if (profile?.role) {
+      setRole(profile.role);
+    }
 
     const [ordersRes, designsRes] = await Promise.all([
       fetch('/api/orders'),
@@ -140,15 +150,76 @@ export default function CustomerDashboardPage() {
   };
 
   const downloadInvoice = (order: OrderRecord) => {
-    const blob = new Blob([JSON.stringify(order.xero_payload, null, 2)], {
-      type: 'application/json',
-    });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `${order.order_number}_invoice.json`;
-    a.click();
-    URL.revokeObjectURL(url);
+    const xero = order.xero_payload as {
+      Contact?: { Name?: string; EmailAddress?: string };
+      Date?: string;
+      CurrencyCode?: string;
+      LineItems?: { Description?: string; Quantity?: number; UnitAmount?: number }[];
+    };
+    const lineItems = xero?.LineItems ?? [];
+    const rowsHtml = lineItems
+      .map(
+        (li) => `
+        <tr>
+          <td style="padding:8px 0;border-bottom:1px solid #e5e7eb;">${li.Description ?? ''}</td>
+          <td style="padding:8px 0;border-bottom:1px solid #e5e7eb;text-align:right;">${li.Quantity ?? 1}</td>
+          <td style="padding:8px 0;border-bottom:1px solid #e5e7eb;text-align:right;">₹${Number(li.UnitAmount ?? 0).toFixed(2)}</td>
+          <td style="padding:8px 0;border-bottom:1px solid #e5e7eb;text-align:right;">₹${(Number(li.Quantity ?? 1) * Number(li.UnitAmount ?? 0)).toFixed(2)}</td>
+        </tr>`
+      )
+      .join('');
+
+    const html = `<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>Invoice ${order.order_number}</title>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; color: #121417; padding: 40px; max-width: 720px; margin: 0 auto; }
+    .header { display: flex; justify-content: space-between; border-bottom: 2px solid #121417; padding-bottom: 16px; margin-bottom: 24px; }
+    .meta { font-size: 13px; color: #555A64; margin-bottom: 24px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th { text-align: left; border-bottom: 1px solid #121417; padding-bottom: 8px; font-size: 11px; text-transform: uppercase; }
+    .total { margin-top: 24px; text-align: right; font-size: 18px; font-weight: 700; }
+    @media print { body { padding: 0; } .no-print { display: none; } }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div>
+      <strong style="font-size:20px;">DIGITAL HEROES</strong>
+      <div style="font-size:12px;color:#555A64;">Tax Invoice / Receipt</div>
+    </div>
+    <div style="text-align:right;font-size:13px;">
+      <div><strong>${order.order_number}</strong></div>
+      <div>Date: ${xero?.Date ?? new Date(order.created_at).toISOString().split('T')[0]}</div>
+    </div>
+  </div>
+  <div class="meta">
+    <div><strong>Billed To:</strong> ${xero?.Contact?.Name ?? email}</div>
+    <div><strong>Status:</strong> ${order.status.toUpperCase()}</div>
+  </div>
+  <table>
+    <thead>
+      <tr>
+        <th>Description</th>
+        <th style="text-align:right;">Qty</th>
+        <th style="text-align:right;">Unit</th>
+        <th style="text-align:right;">Amount</th>
+      </tr>
+    </thead>
+    <tbody>${rowsHtml}</tbody>
+  </table>
+  <div class="total">Total (Incl. 18% GST/VAT): ₹${Number(order.total_amount).toFixed(2)}</div>
+  <script>window.onload = function() { window.print(); };</script>
+</body>
+</html>`;
+
+    const win = window.open('', '_blank', 'width=800,height=900');
+    if (win) {
+      win.document.write(html);
+      win.document.close();
+    }
   };
 
   return (
@@ -168,6 +239,14 @@ export default function CustomerDashboardPage() {
         </div>
 
         <div className="flex items-center gap-3">
+          {role === 'admin' && (
+            <Link
+              href="/admin"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded bg-[var(--color-forest)] text-white text-xs font-semibold hover:opacity-90"
+            >
+              Admin Dashboard
+            </Link>
+          )}
           <Link
             href="/designer"
             className="inline-flex items-center gap-1.5 px-4 py-2 rounded bg-[var(--color-accent)] text-white text-xs font-semibold hover:bg-[var(--color-accent-hover)]"

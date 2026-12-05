@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { getAuthContext } from '@/lib/auth/roles';
+import { sendTransactionalEmail } from '@/lib/notifications/email';
 
 /**
  * POST /api/proofs — Admin uploads a new versioned proof (v1, v2, ...)
@@ -48,6 +49,12 @@ export async function POST(request: Request) {
     .from('orders')
     .update({ status: 'proof', updated_at: new Date().toISOString() })
     .eq('id', orderId);
+
+  await sendTransactionalEmail({
+    to: ctx.email ?? 'customer@digitalheroes.co.in',
+    subject: `New Proof v${nextVersion} Ready for Review`,
+    text: `Proof v${nextVersion} has been uploaded for your order. Please review and approve it in your dashboard.`,
+  });
 
   return NextResponse.json({ proof }, { status: 201 });
 }
@@ -106,6 +113,18 @@ export async function PATCH(request: Request) {
       .update({ unlocked: true })
       .eq('order_id', proof.order_id);
   }
+
+  await sendTransactionalEmail({
+    to: ctx.email ?? 'production@digitalheroes.co.in',
+    subject:
+      action === 'approve'
+        ? `Proof v${proof.version} Approved`
+        : `Proof v${proof.version} Changes Requested`,
+    text:
+      action === 'approve'
+        ? `Proof v${proof.version} was approved and unlocked for production.`
+        : `Changes requested on proof v${proof.version}: ${customerNotes ?? ''}`,
+  });
 
   return NextResponse.json({ proof });
 }

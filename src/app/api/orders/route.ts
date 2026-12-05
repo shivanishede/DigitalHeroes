@@ -6,6 +6,7 @@ import {
   buildXeroOrderPayload,
   calculateDynamicPrice,
 } from '@/lib/pricing/engine';
+import { sendTransactionalEmail } from '@/lib/notifications/email';
 
 export async function GET() {
   const ctx = await getAuthContext();
@@ -14,9 +15,13 @@ export async function GET() {
   }
 
   const supabase = await createClient();
+  const selectFields =
+    ctx.role === 'admin'
+      ? '*, order_items(*), proofs(*), production_outputs(*)'
+      : '*, order_items(*), proofs(*)';
   const query = supabase
     .from('orders')
-    .select('*, order_items(*), proofs(*)')
+    .select(selectFields)
     .order('created_at', { ascending: false });
 
   if (ctx.role !== 'admin') {
@@ -98,6 +103,12 @@ export async function POST(request: Request) {
     quantity: config.quantity,
     line_total: pricing.subtotal,
     csv_data: csvData ?? null,
+  });
+
+  await sendTransactionalEmail({
+    to: ctx.email,
+    subject: `Order Confirmed: ${orderNumber}`,
+    text: `Your Digital Heroes order ${orderNumber} (${product.name}) has been received. Total: INR ${pricing.totalAmount.toFixed(2)}.`,
   });
 
   return NextResponse.json({ order }, { status: 201 });

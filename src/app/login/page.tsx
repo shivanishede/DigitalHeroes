@@ -35,16 +35,34 @@ export default function LoginPage() {
       router.push('/dashboard');
       router.refresh();
     } else {
-      const { error: signInError } = await supabase.auth.signInWithPassword({
-        email,
-        password,
-      });
+      const { data: authData, error: signInError } =
+        await supabase.auth.signInWithPassword({
+          email,
+          password,
+        });
       if (signInError) {
         setError(signInError.message);
         setLoading(false);
         return;
       }
-      router.push('/dashboard');
+
+      const user = authData.user;
+      let resolvedRole =
+        (user?.app_metadata?.role as string | undefined) ??
+        (user?.user_metadata?.role as string | undefined);
+
+      if (user && resolvedRole !== 'admin') {
+        const { data: profile } = await supabase
+          .from('profiles')
+          .select('role')
+          .eq('id', user.id)
+          .single();
+        if (profile?.role) {
+          resolvedRole = profile.role;
+        }
+      }
+
+      router.push(resolvedRole === 'admin' ? '/admin' : '/dashboard');
       router.refresh();
     }
   };
