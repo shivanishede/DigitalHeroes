@@ -1,0 +1,73 @@
+@import "tailwindcss";
+
+@theme inline {
+  --color-bg: #F6F5F1;
+  --color-surface: #FFFFFF;
+  --color-surface-muted: #ECEAE3;
+  --color-ink: #121417;
+  --color-ink-muted: #555A64;
+  --color-border: #D8D4C9;
+  --color-accent: #E04F16;
+  --color-accent-hover: #C23F0C;
+  --color-forest: #1C3829;
+  --color-success: #15803D;
+
+  --font-sans: var(--font-inter), system-ui, sans-serif;
+  --font-display: var(--font-space-grotesk), system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), monospace;
+}
+
+body {
+  background-color: var(--color-bg);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3, h4, .font-display {
+  font-family: var(--font-display);
+  letter-spacing: -0.02em;
+}
+
+@keyframes drawLine {
+  from {
+    stroke-dashoffset: 1000;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.svg-draw-line {
+  stroke-dasharray: 1000;
+  stroke-dashoffset: 0;
+  animation: drawLine 0.8s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .svg-draw-line {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
+  .liquid-glass-nav {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    background-color: rgba(255, 255, 255, 0.94);
+  }
+  *, *::before, *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
+
+.liquid-glass-nav {
+  background-color: rgba(246, 245, 241, 0.72);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7), 0 4px 20px -8px rgba(18, 20, 23, 0.08);
+}
+
+@media (min-width: 768px) {
+  .liquid-glass-nav {
+    backdrop-filter: blur(14px) saturate(160%);
+    -webkit-backdrop-filter: blur(14px) saturate(160%);
+  }
+}
